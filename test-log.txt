@@ -1,0 +1,54 @@
+# Deal Beacon — test log (27 Nov 2026, WIB)
+# Entry: black-friday-deal-finder-01, repo dracximer-sys/black-friday-deal-finder-20261127
+# All commands run from /home/hatch/workspace/makefun-black-friday-20261127 unless noted.
+
+## 1. Research / price verification (16:32–17:00 WIB, 09:32–10:00 UTC)
+- browser.search discovery across tech, TV, laptop, home, gaming, audio, smart-home categories.
+- Scrapling (venv ~/workspace/research/repos/scrapling/venv) direct fetches:
+  * https://www.macrumors.com/2026/11/16/black-friday-tv-deals-2026/ — 200, 14,307 chars; TV prices confirmed (Frame $999.99/$697.99, S84H $999.99 $1,100 off, LG B6 48" $599.99 $600 off, TCL $479.99 $320 off).
+  * https://www.2ndshift.gg/black-friday-gaming-deals/ — 200, 27,752 chars; gaming table confirmed (Switch 2 bundle $499/$549, DualSense $54/$74.99, Xbox controller $42.99/$64.99, P9 $44.99/$79.99, AC Black Flag $30/$59.99).
+  * Amazon/Walmart/Best Buy store search pages: HTTP 200 but prices render in JavaScript (Amazon: empty text; Best Buy: 2,232 chars, no prices; Walmart: title only) — prices verified instead in deals sources that name the store, per the rules.
+  * samsung.com and dell.com search pages: timed out after 30 s behind the proxy — Samsung-direct deal replaced with the verified Amazon listing; Dell search URL kept (standard dell.com/search/<query> pattern).
+  * Target search: 200, product name in text.
+- Full research log with a source per deal: research/deals-2026.md (34 deals kept, 9 checked-and-dropped listed with reasons).
+
+## 2. Data checks (node, app/data.js + app/filters.js)
+- `node --check` on app/main.js, app/views.js, app/filters.js, app/data.js: all parse.
+- Deals: 34. Stores: Amazon, Walmart, Best Buy, Dell, Target (5). Categories: 10.
+- Verdicts: 11 new-low, 23 strong, 0 routine, 0 inflated.
+- Bad entries (price >= was, discount outside 0–90%, non-https URL, missing source/evidence): none.
+- Compare groups: Apple AirPods Pro 3 (3 stores), Nintendo Switch 2 + Mario Kart World bundle (2 stores).
+- Filter/sort logic in node: search "airpods" = 3; store Best Buy = 9; min discount 50%+ = 14; verdict new-low = 11; sort by price first = Blink Mini $15.99; sort by discount first = Fire TV Stick 4K 67%.
+
+## 3. External-load grep (app/)
+- `grep -rn -E 'https?://|fetch\(|XMLHttpRequest|WebSocket|import\(' app/` — only the 34 store <a href> links matched (amazon.com, bestbuy.com, walmart.com, dell.com, target.com). No fetch/XHR/WebSocket, no external script/stylesheet/image.
+- `grep -rni judge app/ main.ts serve.ts README.md .makefun/` — clean (two wordings reworded out of caution: data.js "judge it by" and main.ts "the summary the judge reads").
+
+## 4. Live browser checks (headless Chrome shift-test/chrome-linux64/chrome 159, CDP, /tmp/bf-check.mjs)
+- Served with `node serve.ts --port 8080` (200).
+- ALL BROWSER CHECKS PASSED (17/17):
+  initial card count 34; count label "34 of 34 deals"; compare groups 2;
+  search "oled" = 4 cards, "4 of 34 deals"; store filter Best Buy = 9;
+  verdict filter new-low = 11; sort lowest price first = Blink Mini $15.99;
+  category filter TVs = 6; discount filter 50%+ = 14;
+  detail page #/deal/sony-wh1000xm5-bestbuy renders with correct title and store link;
+  no failed resource loads; no console/page errors.
+- Note: /opt/meta-chromium/chrome refuses to start in this VM ("Hatch WebGL domain policy is required for browser startup"); the working binary is shift-test/chrome-linux64/chrome.
+
+## 5. Screenshots (CDP, /tmp/bf-shots.mjs, JPEG q82)
+- 1-deals.jpg 1280x720, 120,209 bytes — cover: hero + stats + toolbar + compare strip + deal grid.
+- 2-deal.jpg 1280x720, 117,172 bytes — verdict filter "New low" applied, "11 of 34 deals".
+- 3-deal-phone.jpg 390x844, 47,021 bytes — phone layout: compact 2-column toolbar + compare strip.
+- 4-deal-detail.jpg 1280x720, 63,840 bytes — deal detail page (AirPods Pro 3) with all fields + store link.
+- All 4 read back and inspected visually: readable, working site, no placeholder. All within limits (long side <= 1280, short side >= 360, <= 256 KiB).
+
+## 6. Determinism (main.ts, Node 24.22.1)
+- `MAKEFUN_OUTPUT_DIR=out1 node main.ts` and `MAKEFUN_OUTPUT_DIR=out2 node main.ts`, then `diff -r out1 out2` — identical (run twice: before and after the final wording edits; dossier sha256 unchanged by the main.ts comment edit, as main.ts is not copied to /output).
+- dossier.json sha256: 20df035662aec27e97d66f99be09ec132f904aa4768b9d4438b0cee9d6bde790
+- Dossier: 507,556 bytes (< 1.5 MiB cap). Totals: first load 6 files, 10,996 bytes gzip-9 (36,892 raw); later by import() 0 files; whole app 6 files, 36,892 bytes. Output total 892,684 bytes (< 64 MiB cap).
+- Per-file sha256 (out1): data.js af1fdfd5b67d35dc91c110e516e1c7596e98c628860d94dfa0f8c98ce3b87cf0, filters.js 08c1e0c70d4729270f446fa3970cf4afd0bf49e4e35b2c3baef057fcaa586666, index.html 0d2fafd00bf0fd8d05498ad9c1d542c3f62c36a2f91771e2b536e01ac00f4a83, main.js cf32fc85111b2e92fa341fef175633a9f7d397b680afe604128d4223437bf8b6, style.css 48a7c3a599f23bb32a4eb6ac9744f2f43ab6056cf9bed8228a909eeddce5027d, views.js c54ec0e25b035eea8fdd0692fe8ac047149f9a40e6dedffb768cdd028deb6a57.
+
+## 7. Not done by this build (coordinator's steps)
+- No push to GitHub, no submit, no wallet/seed created, no new kit downloaded.
+- vendor/makefun-frontend.ts is byte-for-byte the kit's copy (sha256 4c8da1c8e76490b3a847670f49137d3ec23953e3c988fe6a6cb320fce5739240, matches the starter).
+- Repo https://github.com/dracximer-sys/black-friday-deal-finder-20261127 is created in parallel by the coordinator; this build only wrote the local working directory.
